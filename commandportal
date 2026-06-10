@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bengaluru Auto GP — Command Center</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0A0A0A;--surface:#111;--surface2:#1a1a1a;--border:#222;--border2:#333;
+  --text:#F0F0F0;--muted:#888;--dim:#555;--yellow:#F5C518;--red:#E63A2E;--green:#4CAF50;--blue:#7B8FF5;--orange:#FF9800;
+}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);height:100vh;overflow:hidden;display:flex;flex-direction:column}
+#topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 20px;display:flex;align-items:center;gap:16px;height:48px;flex-shrink:0}
+#topbar-title{font-family:'Space Grotesk',sans-serif;font-size:14px;font-weight:700;color:var(--yellow);letter-spacing:0.08em}
+#topbar-sub{font-size:11px;color:var(--dim)}
+.lights{display:flex;gap:5px;margin-left:8px}
+.light{width:9px;height:9px;border-radius:50%;background:#1a1a1a;border:1px solid #333;transition:all 0.3s}
+.light.r{background:var(--red);box-shadow:0 0 5px var(--red)}
+.light.g{background:var(--green);box-shadow:0 0 5px var(--green)}
+#sync-status{margin-left:auto;font-size:11px;color:var(--dim);display:flex;align-items:center;gap:6px}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.sync-dot.ok{background:var(--green)}
+.sync-dot.err{background:var(--red)}
+.sync-dot.loading{background:var(--orange);animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+#layout{display:flex;flex:1;overflow:hidden}
+#sidebar{width:196px;min-width:196px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+.nav-section{padding:10px 14px 3px;font-size:10px;color:#3a3a3a;text-transform:uppercase;letter-spacing:0.1em}
+.nav-item{display:flex;align-items:center;gap:8px;padding:8px 14px;font-size:13px;color:var(--muted);cursor:pointer;border-left:2px solid transparent;transition:all 0.12s;user-select:none}
+.nav-item:hover{color:var(--text);background:#161616}
+.nav-item.active{color:var(--yellow);border-left-color:var(--yellow);background:#161616}
+.nav-dot{width:5px;height:5px;border-radius:50%;background:#2a2a2a;flex-shrink:0;transition:background 0.12s}
+.nav-item.active .nav-dot{background:var(--yellow)}
+#main{flex:1;overflow-y:auto;position:relative}
+.page{display:none;padding:28px 32px;max-width:920px}
+.page.active{display:block}
+.page-title{font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:700;margin-bottom:3px}
+.page-sub{font-size:13px;color:var(--dim);margin-bottom:22px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:18px 20px;margin-bottom:14px}
+.card-title{font-family:'Space Grotesk',sans-serif;font-size:11px;font-weight:700;color:var(--yellow);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.metric{background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:14px}
+.metric-label{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px}
+.metric-val{font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:700}
+.metric-val.y{color:var(--yellow)}.metric-val.r{color:var(--red)}.metric-val.g{color:var(--green)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.tag{display:inline-block;font-size:10px;padding:2px 7px;border-radius:2px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em}
+.tST{background:#1a2a1a;color:#4CAF50;border:1px solid #2a4a2a}
+.tGS{background:#1a1a2a;color:#7B8FF5;border:1px solid #2a2a4a}
+.tTR{background:#2a1a1a;color:#E63A2E;border:1px solid #4a2a2a}
+.tED{background:#2a2a1a;color:#F5C518;border:1px solid #4a4a1a}
+.tReady{background:#0a2a1a;color:#4CAF50;border:1px solid #1a5a2a}
+.tTodo{background:#2a1a0a;color:#FF9800;border:1px solid #5a3a0a}
+.pBadge{font-size:10px;padding:2px 7px;border-radius:2px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em}
+.pIntrigue{background:#1a1a2a;color:#7B8FF5}.pClaim{background:#2a1a0a;color:#FF9800}
+.pRecruit{background:#1a2a1a;color:#4CAF50}.pEscalate{background:#2a1a1a;color:#E63A2E}
+.pTease{background:#2a1a2a;color:#E040FB}.pTrack{background:#2a1a1a;color:#E63A2E}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;padding:7px 10px;color:var(--dim);font-size:10px;text-transform:uppercase;letter-spacing:0.07em;border-bottom:1px solid var(--border)}
+td{padding:7px 10px;border-bottom:1px solid #161616;color:#ccc;vertical-align:middle}
+tr:hover td{background:#111}
+.reel-link{color:var(--text);cursor:pointer;font-weight:500;text-decoration:none}
+.reel-link:hover{color:var(--yellow)}
+button,input,textarea,select{font-family:'Inter',sans-serif}
+.btn{background:transparent;border:1px solid var(--border2);color:#ccc;padding:6px 13px;font-size:12px;cursor:pointer;border-radius:2px;transition:all 0.12s}
+.btn:hover{border-color:#666;color:var(--text)}
+.btn:disabled{opacity:0.4;cursor:not-allowed}
+.btn-y{background:var(--yellow);border-color:var(--yellow);color:#0A0A0A;font-weight:600}
+.btn-y:hover{background:#ffd030;border-color:#ffd030}
+.btn-r{border-color:var(--red);color:var(--red)}
+.btn-r:hover{background:var(--red);color:#fff}
+.btn-sm{padding:4px 9px;font-size:11px}
+input[type=text],textarea,select{background:#161616;border:1px solid var(--border2);color:var(--text);padding:8px 11px;font-size:13px;border-radius:2px;width:100%}
+input[type=text]:focus,textarea:focus,select:focus{outline:none;border-color:var(--yellow)}
+textarea{resize:vertical}
+select option{background:#161616}
+/* MODAL */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:200;align-items:flex-start;justify-content:center;padding:32px 16px;overflow-y:auto}
+.modal-bg.open{display:flex}
+.modal{background:#111;border:1px solid #333;border-radius:3px;padding:24px;width:100%;max-width:680px;position:relative;margin:auto}
+.modal-x{position:absolute;top:12px;right:14px;background:none;border:none;color:var(--dim);font-size:18px;cursor:pointer;line-height:1}
+.modal-x:hover{color:var(--text)}
+.m-title{font-family:'Space Grotesk',sans-serif;font-size:17px;font-weight:700;color:var(--yellow);margin-bottom:5px}
+.m-meta{font-size:11px;color:var(--dim);margin-bottom:16px;line-height:1.8}
+.m-section{margin-bottom:14px}
+.m-label{font-size:10px;text-transform:uppercase;letter-spacing:0.1em;color:var(--dim);margin-bottom:5px}
+.m-content{font-size:13px;color:#ccc;line-height:1.7;background:#0d0d0d;padding:11px 13px;border-radius:2px;border-left:2px solid var(--border2)}
+.m-content.hl{border-left-color:var(--yellow)}
+.m-content.script{font-family:'Space Grotesk',monospace;font-size:12px;line-height:1.9;white-space:pre-wrap}
+/* EDIT */
+.edit-field{width:100%;background:#0d0d0d;border:1px solid var(--border2);color:var(--text);padding:9px 11px;font-size:13px;border-radius:2px;line-height:1.7;min-height:60px;resize:vertical}
+.edit-field:focus{outline:none;border-color:var(--yellow)}
+.edit-bar{display:flex;gap:8px;align-items:center;margin-top:8px}
+.edit-hint{font-size:11px;color:var(--dim)}
+/* SPONSOR TIERS */
+.tier{border-left:3px solid;padding-left:16px;margin-bottom:20px}
+.tier-title{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:14px;margin-bottom:3px;cursor:pointer}
+.tier-title:hover{opacity:0.8}
+.tier-sub{font-size:12px;color:#666;margin-bottom:6px}
+.tier-perks{font-size:12px;color:#aaa;line-height:1.9}
+.tGold{border-color:var(--yellow)}.tGold .tier-title{color:var(--yellow)}
+.tSilver{border-color:#B0BEC5}.tSilver .tier-title{color:#B0BEC5}
+.tBronze{border-color:#CD7F32}.tBronze .tier-title{color:#CD7F32}
+.tMedia{border-color:var(--blue)}.tMedia .tier-title{color:var(--blue)}
+/* RACE CLASSES */
+.rclass{background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:15px;margin-bottom:10px}
+.rclass-hd{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.rclass-dot{width:11px;height:11px;border-radius:2px;flex-shrink:0}
+.rclass-name{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:14px}
+/* IDEA LAB */
+.idea-out{background:#0d0d0d;border:1px solid var(--border);border-radius:3px;padding:14px;font-size:13px;line-height:1.7;color:#ccc;min-height:50px;white-space:pre-wrap;display:none;margin-top:10px}
+.idea-out.loading{color:var(--dim);font-style:italic}
+.saved-plan{background:#0d0d0d;border:1px solid var(--border);border-radius:3px;padding:13px;margin-bottom:10px}
+.sp-title{font-weight:500;color:var(--yellow);font-size:13px;margin-bottom:3px}
+.sp-meta{font-size:11px;color:var(--dim);margin-bottom:7px}
+.sp-body{font-size:12px;color:#888;line-height:1.6;max-height:64px;overflow:hidden}
+.spinner{display:inline-block;width:11px;height:11px;border:2px solid #333;border-top-color:var(--yellow);border-radius:50%;animation:spin 0.7s linear infinite;margin-right:7px;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{position:fixed;bottom:24px;right:24px;background:#1a1a1a;border:1px solid var(--border2);color:var(--text);padding:10px 16px;border-radius:3px;font-size:13px;z-index:999;opacity:0;transition:opacity 0.2s;pointer-events:none}
+.toast.show{opacity:1}
+/* SETUP PAGE */
+.setup-step{background:#0d0d0d;border:1px solid var(--border);border-radius:3px;padding:16px;margin-bottom:10px}
+.step-num{font-family:'Space Grotesk',sans-serif;font-size:11px;font-weight:700;color:var(--yellow);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em}
+.step-body{font-size:13px;color:#bbb;line-height:1.8}
+.step-body code{background:#1a1a1a;border:1px solid var(--border2);padding:1px 6px;border-radius:2px;font-family:monospace;font-size:12px;color:var(--yellow)}
+.setup-input-row{display:flex;gap:8px;margin-top:10px}
+.setup-input-row input{flex:1}
+@media(max-width:680px){
+  #sidebar{width:0;min-width:0;overflow:hidden}
+  .metrics{grid-template-columns:1fr 1fr}
+  .g2{grid-template-columns:1fr}
+  .page{padding:16px}
+}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div id="topbar-title">AUTO GP</div>
+  <div id="topbar-sub">@autoGP_blr · ops center</div>
+  <div class="lights" id="lights">
+    <div class="light" id="l1"></div><div class="light" id="l2"></div>
+    <div class="light" id="l3"></div><div class="light" id="l4"></div>
+    <div class="light" id="l5"></div>
+  </div>
+  <div id="sync-status"><div class="sync-dot" id="sdot"></div><span id="stext">Connecting…</span></div>
+</div>
+
+<div id="layout">
+<div id="sidebar">
+  <div class="nav-section">Overview</div>
+  <div class="nav-item active" data-page="dashboard"><div class="nav-dot"></div>Dashboard</div>
+  <div class="nav-section">Content</div>
+  <div class="nav-item" data-page="reels"><div class="nav-dot"></div>Reel Bank</div>
+  <div class="nav-item" data-page="schedule"><div class="nav-dot"></div>Post Schedule</div>
+  <div class="nav-section">Event</div>
+  <div class="nav-item" data-page="logistics"><div class="nav-dot"></div>Logistics</div>
+  <div class="nav-item" data-page="race"><div class="nav-dot"></div>Race System</div>
+  <div class="nav-section">Growth</div>
+  <div class="nav-item" data-page="sponsors"><div class="nav-dot"></div>Sponsors</div>
+  <div class="nav-item" data-page="crowdfund"><div class="nav-dot"></div>Crowdfunding</div>
+  <div class="nav-section">Tools</div>
+  <div class="nav-item" data-page="idea"><div class="nav-dot"></div>Idea Lab ✦</div>
+  <div class="nav-section">Admin</div>
+  <div class="nav-item" data-page="setup"><div class="nav-dot"></div>Setup / Config</div>
+</div>
+
+<div id="main">
+
+<!-- MODAL -->
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <button class="modal-x" id="modal-x">✕</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- DASHBOARD -->
+<div class="page active" id="page-dashboard">
+  <div class="page-title">Bengaluru Auto GP</div>
+  <div class="page-sub">Command center · Launch: Tue Jul 7, 2026</div>
+  <div class="metrics">
+    <div class="metric"><div class="metric-label">Reels Banked</div><div class="metric-val y" id="m-banked">4</div></div>
+    <div class="metric"><div class="metric-label">Days to Launch</div><div class="metric-val" id="m-days">—</div></div>
+    <div class="metric"><div class="metric-label">Driver DMs</div><div class="metric-val g" id="m-drivers">0</div></div>
+    <div class="metric"><div class="metric-label">Saved Plans</div><div class="metric-val" id="m-plans">0</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Critical Path</div>
+    <div id="crit-path-text" style="font-size:12px;color:var(--muted);line-height:2.1">
+      ▶ Jun 10–11 — Edit Reels 01+02 from hero footage<br>
+      ▶ Jun 19 — Session A: Street Batch 1<br>
+      ▶ Jun 20 — Session B: Driver Day (5 reels)<br>
+      ▶ Jun 25 — Session D: Green Screen Day<br>
+      ▶ Jun 29–Jul 3 — Edit Week: 17 reels locked<br>
+      ■ <strong style="color:var(--red)">Jul 7 — LAUNCH</strong><br>
+      ▶ Jul 9 — Confirm Aruani 40-min slot<br>
+      ▶ Jul 11 — Track Shoot (Session G)
+    </div>
+    <div style="margin-top:10px"><button class="btn btn-sm" onclick="editBlock('crit-path-text','critPath')">Edit critical path</button></div>
+  </div>
+  <div class="g2">
+    <div class="card">
+      <div class="card-title">Gate to Soft Launch</div>
+      <div id="gate-soft-text" style="font-size:12px;color:var(--muted);line-height:2">Any 2 of 3 within 7 days of Day 20:<br>≥ 5,000 followers<br>≥ 1,500 cumulative shares<br>≥ 25 driver DMs, 10 confirmed</div>
+      <div style="margin-top:8px"><button class="btn btn-sm" onclick="editBlock('gate-soft-text','gateSoft')">Edit</button></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Gate to Main GP</div>
+      <div id="gate-main-text" style="font-size:12px;color:var(--muted);line-height:2">10k followers<br>Soft launch recap &gt;100k views<br>≥ 1 sponsor in writing<br>12+ committed drivers</div>
+      <div style="margin-top:8px"><button class="btn btn-sm" onclick="editBlock('gate-main-text','gateMain')">Edit</button></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Live Metrics Tracker</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+      <div><div style="font-size:11px;color:var(--dim);margin-bottom:4px">Followers</div><input type="text" id="t-followers" placeholder="0" style="width:100%" oninput="saveTracker()"></div>
+      <div><div style="font-size:11px;color:var(--dim);margin-bottom:4px">Total Shares</div><input type="text" id="t-shares" placeholder="0" style="width:100%" oninput="saveTracker()"></div>
+      <div><div style="font-size:11px;color:var(--dim);margin-bottom:4px">Driver DMs</div><input type="text" id="t-drivers" placeholder="0" style="width:100%" oninput="saveTracker()"></div>
+    </div>
+  </div>
+</div>
+
+<!-- REELS -->
+<div class="page" id="page-reels">
+  <div class="page-title">Reel Bank</div>
+  <div class="page-sub">Click any title for full script + shot plan. Click status to toggle. All edits sync to team.</div>
+  <table>
+    <thead><tr><th>#</th><th>Title</th><th>Phase</th><th>Type</th><th>Length</th><th>Status</th><th></th></tr></thead>
+    <tbody id="reel-tbody"></tbody>
+  </table>
+</div>
+
+<!-- SCHEDULE -->
+<div class="page" id="page-schedule">
+  <div class="page-title">Post Schedule</div>
+  <div class="page-sub">All posts 6–9pm IST. Tentpoles Tue–Fri. Engine audio stays in export; trending audio added in-app.</div>
+  <div class="card">
+    <div class="card-title">Standing Rules</div>
+    <div id="sched-rules-text" style="font-size:12px;color:var(--muted);line-height:2">Upload 6–9pm IST · Trending audio added in-app · 3–5 hashtags (2 Bangalore + 1 Kannada + 1 motorsport + 1 reel-specific) · Caption ends with one-word-answerable question · First 30 min: all 5 team accounts comment + share to stories (~1,500 reach) · Reply to every comment &lt;2h for 48h</div>
+    <div style="margin-top:8px"><button class="btn btn-sm" onclick="editBlock('sched-rules-text','schedRules')">Edit</button></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Phase Seeding Playbook</div>
+    <div id="sched-seed-text" style="font-size:12px;color:var(--muted);line-height:2.1"><strong style="color:var(--blue)">INTRIGUE (Days 1–4):</strong> Team stays anonymous. Share as found footage. DM 10–15 Bangalore meme/college pages as a tip, not a promo. Comment loops: location guessing + "is this real?"<br><strong style="color:var(--orange)">CLAIM (Days 5–8):</strong> Pin manifesto comment Day 8. Team flips to open affiliation. DM college auto/motorsport/film clubs.<br><strong style="color:var(--green)">RECRUIT (Days 9–16):</strong> Push Driver Files via partner drivers peer-to-peer. Hit neighborhood pages. Log every DM: name, area, auto, contact.<br><strong style="color:#E040FB">TEASE (Days 17–20):</strong> Give 2 biggest meme pages 24h-early exclusive of Reel 18. Story countdown. Collect RSVPs via DM keyword <strong style="color:var(--yellow)">GRID</strong>.</div>
+    <div style="margin-top:8px"><button class="btn btn-sm" onclick="editBlock('sched-seed-text','schedSeed')">Edit</button></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Influencer Strategy</div>
+    <div id="sched-inf-text" style="font-size:12px;color:var(--muted);line-height:2.1"><strong style="color:var(--text)">Target:</strong> Bangalore-based, 10k–200k followers, youth/lifestyle/auto/comedy niche<br><strong style="color:var(--text)">Pitch angle:</strong> "You're not promoting an event — you're a founding witness to something that didn't exist before."<br><strong style="color:var(--text)">What to offer:</strong> Named driver slot / pit crew badge · Early exclusive clip · Co-creation credit · Event access (no payment pre-event)<br><strong style="color:var(--text)">Timing:</strong> First DM at Day 3 → follow-up with clip reveal at Day 8</div>
+    <div style="margin-top:8px"><button class="btn btn-sm" onclick="editBlock('sched-inf-text','schedInf')">Edit</button></div>
+  </div>
+</div>
+
+<!-- LOGISTICS -->
+<div class="page" id="page-logistics">
+  <div class="page-title">Event Logistics</div>
+  <div class="page-sub">Main event: dirt/mud track on rented 8-acre land. 3-day land use (2 setup + 1 event day).</div>
+  <div class="g2">
+    <div class="card">
+      <div class="card-title">Land & Track</div>
+      <div id="log-land-text" style="font-size:12px;color:var(--muted);line-height:2"><strong style="color:var(--text)">Target:</strong> 8 acres rented land near Bangalore<br><strong style="color:var(--text)">Surface:</strong> Dirt/mud circuit (lower cost, authentic, good drainage)<br><strong style="color:var(--text)">Layout target:</strong> 600–900m loop, 4–6 corners, crowd sight lines<br><strong style="color:var(--text)">Day 1–2:</strong> Track grading, marshal points, barrier roping, start/finish line, pit lane<br><strong style="color:var(--text)">Day 3:</strong> Race day</div>
+      <div style="margin-top:8px"><button class="btn btn-sm" onclick="editBlock('log-land-text','logLand')">Edit</button></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Soft Launch (Rehearsal)</div>
+      <div id="log-soft-text" style="font-size:12px;color:var(--muted);line-height:2"><strong style="color:var(--text)">Venue:</strong> Aruani Grid (backup: GP1, Meco Kartopia)<br><strong style="color:var(--text)">Format:</strong> Time trial, 4–6 autos, ~2h<br><strong style="color:var(--text)">Invitees:</strong> 50–100 via DM RSVP keyword GRID<br><strong style="color:var(--text)">What to test:</strong> Driver briefing, marshaling, lap timing, crowd positioning, capture rig<br><strong style="color:var(--text)">Footage yield:</strong> ~10–12 reels</div>
+      <div style="margin-top:8px"><button class="btn btn-sm" onclick="editBlock('log-soft-text','logSoft')">Edit</button></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Capture Rig</div>
+    <div id="log-rig-text" style="font-size:12px;color:var(--muted);line-height:2">iPhone 17 Pro Max (4K60) — gimbal roamer (iPhone-only gimbal, no DSLR mount)<br>iPhone 16 Pro — fixed corner angle<br>3rd iPhone — fixed start/finish line<br>DSLR — handheld or tripod only · Rental day 1 = track shoot · Day 2 = soft-launch event</div>
+    <div style="margin-top:8px"><button class="btn btn-sm" onclick="editBlock('log-rig-text','logRig')">Edit</button></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Venue Pipeline</div>
+    <div id="log-venue-text" style="font-size:12px;color:var(--muted);line-height:2"><strong style="color:var(--yellow)">Primary:</strong> Aruani Grid (40-min slot, confirm Jul 9)<br><strong style="color:var(--orange)">Backup A:</strong> GP1 Performance Zone<br><strong style="color:var(--orange)">Backup B:</strong> Meco Kartopia<br><strong style="color:var(--red)">Failsafe:</strong> Deploy C1 contingency reel + reshuffled track date</div>
+    <div style="margin-top:8px"><button class="btn btn-sm" onclick="editBlock('log-venue-text','logVenue')">Edit</button></div>
+  </div>
+</div>
+
+<!-- RACE SYSTEM -->
+<div class="page" id="page-race">
+  <div class="page-title">Race System</div>
+  <div class="page-sub">Three fuel classes, separate starts, dirt/mud circuit. Safety-first progression.</div>
+  <div class="rclass">
+    <div class="rclass-hd"><div class="rclass-dot" style="background:var(--green)"></div><div class="rclass-name" style="color:var(--green)">Class A — CNG</div></div>
+    <div id="race-cng-text" style="font-size:12px;color:var(--muted);line-height:1.7">Compressed Natural Gas rickshaws. Cleanest class, consistent power. Most common in Bangalore fleet. Entry class — lowest barrier for new drivers.</div>
+    <div style="margin-top:8px"><button class="btn btn-sm" onclick="editBlock('race-cng-text','raceCNG')">Edit</button></div>
+  </div>
+  <div class="rclass">
+    <div class="rclass-hd"><div class="rclass-dot" style="background:var(--orange)"></div><div class="rclass-name" style="color:var(--orange)">Class B — LPG</div></div>
+    <div id="race-lpg-text" style="font-size:12px;color:var(--muted);line-height:1.7">LPG-converted rickshaws. Similar profile to CNG but distinct fuel system. Combined heat with CNG at early events — separate class finals at main GP.</div>
+    <div style="margin-top:8px"><button class="btn btn-sm" onclick="editBlock('race-lpg-text','raceLPG')">Edit</button></div>
+  </div>
+  <div class="rclass">
+    <div class="rclass-hd"><div class="rclass-dot" style="background:var(--red)"></div><div class="rclass-name" style="color:var(--red)">Class C — 2-Stroke</div></div>
+    <div id="race-2s-text" style="font-size:12px;color:var(--muted);line-height:1.7">Traditional 2-stroke engines. Loudest, most raw, most distinctive sound. Premium class for the main GP — hero class for content. Not in soft-launch (safety baseline needed first).</div>
+    <div style="margin-top:8px"><button class="btn btn-sm" onclick="editBlock('race-2s-text','race2S')">Edit</button></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="card-title">Format Progression</div>
+    <div id="race-format-text" style="font-size:12px;color:var(--muted);line-height:2"><strong style="color:var(--text)">Soft launch:</strong> Time trial only (single-auto, timed laps). No wheel-to-wheel yet.<br><strong style="color:var(--text)">Main GP:</strong> Qualifying heats (each class separately) → Class Finals → overall points tally. Consider reverse-grid heat 2 for content drama.<br><strong style="color:var(--text)">Track:</strong> 600–900m dirt loop, marshals at each corner, start/finish with sponsor banner frame<br><strong style="color:var(--text)">Timing:</strong> Manual lap timing (phone stopwatch) → upgrade to timing cones + app if sponsor covers it<br><strong style="color:var(--text)">Safety:</strong> No barriers needed for soft launch (low speed on dirt). Main GP: rope barriers, flag marshals, ambulance on standby mandatory.</div>
+    <div style="margin-top:8px"><button class="btn btn-sm" onclick="editBlock('race-format-text','raceFormat')">Edit</button></div>
+  </div>
+</div>
+
+<!-- SPONSORS -->
+<div class="page" id="page-sponsors">
+  <div class="page-title">Sponsor System</div>
+  <div class="page-sub">Outreach begins post soft-launch. Proof of concept (event footage + metrics one-pager) is the pitch asset.</div>
+  <div class="card">
+    <div class="card-title">The Pitch Asset</div>
+    <div id="spon-pitch-text" style="font-size:12px;color:var(--muted);line-height:2">After the soft-launch event, produce a 60–90s recap reel + a 1-page metrics sheet (followers, reel views, shares, driver count, crowd attendance). The reel does the selling; the metrics sheet closes it.</div>
+    <div style="margin-top:8px"><button class="btn btn-sm" onclick="editBlock('spon-pitch-text','sponPitch')">Edit</button></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Tier Structure</div>
+    <div class="tier tGold" style="margin-top:12px">
+      <div class="tier-title">Title Sponsor — "presented by [Brand]"</div>
+      <div class="tier-sub" id="spon-gold-sub">1 slot only · Local auto/mobility or youth lifestyle brand</div>
+      <div class="tier-perks" id="spon-gold-perks">Full naming rights on event · Logo on start/finish banner + all driver stat cards · 60s brand integration reel (collab, not ad) · "Powered by [Brand]" story series · Named class: "The [Brand] 2-Stroke Cup" · VIP tent · First right of refusal Season 2</div>
+      <div style="margin-top:8px;display:flex;gap:6px"><button class="btn btn-sm" onclick="editBlock('spon-gold-sub','sponGoldSub')">Edit sub</button><button class="btn btn-sm" onclick="editBlock('spon-gold-perks','sponGoldPerks')">Edit perks</button></div>
+    </div>
+    <div class="tier tSilver">
+      <div class="tier-title">Class Sponsor — Class named after brand</div>
+      <div class="tier-sub" id="spon-sil-sub">3 slots · Local businesses, auto parts, spare parts brands</div>
+      <div class="tier-perks" id="spon-sil-perks">Class named after brand · Logo on class-specific HUD graphic in reels · Driver Files episodes for their class · Banner at class grid position · Shoutout in team radio reel</div>
+      <div style="margin-top:8px;display:flex;gap:6px"><button class="btn btn-sm" onclick="editBlock('spon-sil-sub','sponSilSub')">Edit sub</button><button class="btn btn-sm" onclick="editBlock('spon-sil-perks','sponSilPerks')">Edit perks</button></div>
+    </div>
+    <div class="tier tBronze">
+      <div class="tier-title">Community Sponsor — Local businesses</div>
+      <div class="tier-sub" id="spon-bro-sub">6–10 slots · Restaurants, retailers, services within 5km of track</div>
+      <div class="tier-perks" id="spon-bro-perks">Logo on event day backdrop · Instagram story mention on event day · Pit lane stall at event · "Official [category] of Bengaluru Auto GP" in 1 reel caption</div>
+      <div style="margin-top:8px;display:flex;gap:6px"><button class="btn btn-sm" onclick="editBlock('spon-bro-sub','sponBroSub')">Edit sub</button><button class="btn btn-sm" onclick="editBlock('spon-bro-perks','sponBroPerks')">Edit perks</button></div>
+    </div>
+    <div class="tier tMedia">
+      <div class="tier-title">Media Partner — No cash, full access</div>
+      <div class="tier-sub" id="spon-med-sub">Bangalore YouTubers, local news, lifestyle creators 10k–500k followers</div>
+      <div class="tier-perks" id="spon-med-perks">Exclusive pre-event access · Featured in our reels as "media partner" · First interview rights with winning driver · Co-branded event coverage · We cross-post their coverage to our story</div>
+      <div style="margin-top:8px;display:flex;gap:6px"><button class="btn btn-sm" onclick="editBlock('spon-med-sub','sponMedSub')">Edit sub</button><button class="btn btn-sm" onclick="editBlock('spon-med-perks','sponMedPerks')">Edit perks</button></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">What Makes Sponsors Want Us</div>
+    <div id="spon-why-text" style="font-size:12px;color:var(--muted);line-height:2"><strong style="color:var(--text)">The framing:</strong> You're not buying an ad. You're founding a new sport.<br><strong style="color:var(--text)">Metrics that matter to sponsors:</strong> Shares (not just views) · Comment velocity · % Kannada engagement (proves local authenticity)<br><strong style="color:var(--text)">Scarcity play:</strong> Title sponsor is 1 slot only. "We're talking to 2 brands. Slot closes [date]."<br><strong style="color:var(--text)">Local story:</strong> Frame every sponsor as a Bangalore-pride co-conspirator.</div>
+    <div style="margin-top:8px"><button class="btn btn-sm" onclick="editBlock('spon-why-text','sponWhy')">Edit</button></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Active Sponsor Tracker</div>
+    <div id="spon-tracker-list" style="margin-bottom:10px"></div>
+    <div style="display:flex;gap:8px">
+      <input type="text" id="spon-add-name" placeholder="Brand name" style="width:180px">
+      <input type="text" id="spon-add-tier" placeholder="Tier (Gold/Silver/etc)" style="width:160px">
+      <input type="text" id="spon-add-status" placeholder="Status (Contacted/Interested/Confirmed)" style="flex:1">
+      <button class="btn" onclick="addSponsor()">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- CROWDFUNDING -->
+<div class="page" id="page-crowdfund">
+  <div class="page-title">Crowdfunding</div>
+  <div class="page-sub">Community-funded model — covers track costs and becomes social proof for sponsors.</div>
+  <div class="card">
+    <div class="card-title">Strategy</div>
+    <div id="cf-strat-text" style="font-size:12px;color:var(--muted);line-height:2">Run crowdfunding in parallel with sponsor outreach — not as a fallback. Backer count becomes a metric sponsors can cite ("1,200 Bangaloreans funded this").<br><br><strong style="color:var(--text)">Platform:</strong> Ketto or Milaap (India-native, UPI-friendly, lower fees than Kickstarter)<br><strong style="color:var(--text)">Goal framing:</strong> Ask for "the track" (land rental + grading) — ₹2–5L target feels achievable; overfunding is the narrative.<br><strong style="color:var(--text)">Launch timing:</strong> Day 15 (peak recruitment momentum). Pin link in bio. "Fund the Track" story on Day 17. Announce milestone in Day 20 finale comments.</div>
+    <div style="margin-top:8px"><button class="btn btn-sm" onclick="editBlock('cf-strat-text','cfStrat')">Edit</button></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Backer Tiers</div>
+    <div id="cf-tiers-text" style="font-size:12px;color:var(--muted);line-height:2.2"><strong style="color:var(--yellow)">₹199 — Grid Pass:</strong> Your name in the credits reel + early access to ticket waitlist<br><strong style="color:var(--yellow)">₹499 — Pit Crew:</strong> All above + named in a Driver Files stat card as "Community Crew"<br><strong style="color:var(--yellow)">₹999 — Mechanic's Corner:</strong> All above + invited to soft-launch event as guest<br><strong style="color:var(--yellow)">₹2,499 — Race Engineer:</strong> All above + co-create one reel concept with the team via Idea Lab<br><strong style="color:var(--yellow)">₹9,999 — Founding Driver:</strong> All above + your auto (if you own one) gets a guaranteed spot in the main race</div>
+    <div style="margin-top:8px"><button class="btn btn-sm" onclick="editBlock('cf-tiers-text','cfTiers')">Edit</button></div>
+  </div>
+</div>
+
+<!-- IDEA LAB -->
+<div class="page" id="page-idea">
+  <div class="page-title">Idea Lab ✦</div>
+  <div class="page-sub">Type any concept. Claude turns it into a full plan. Saved plans sync to all team members.</div>
+  <div class="card">
+    <div class="card-title">Generate a Plan</div>
+    <textarea id="idea-input" rows="3" placeholder="e.g. 'A reel where a driver does a handbrake turn in traffic, make it look like a qualifying lap' — or a logistics idea, race system, sponsor pitch…"></textarea>
+    <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap">
+      <select id="idea-type" style="width:150px">
+        <option value="reel">Reel concept</option>
+        <option value="logistics">Logistics plan</option>
+        <option value="race">Race system</option>
+        <option value="sponsor">Sponsor pitch</option>
+        <option value="general">General idea</option>
+      </select>
+      <button class="btn btn-y" id="idea-btn" onclick="generateIdea()">Generate Plan</button>
+      <button class="btn" id="idea-save-btn" style="display:none" onclick="saveIdea()">Save to Team</button>
+    </div>
+    <div class="idea-out" id="idea-out"></div>
+  </div>
+  <div class="card">
+    <div class="card-title" style="display:flex;justify-content:space-between">Saved Plans <span id="plan-count" style="font-size:11px;color:var(--dim)">0 saved</span></div>
+    <div id="saved-plans"></div>
+  </div>
+</div>
+
+<!-- SETUP -->
+<div class="page" id="page-setup">
+  <div class="page-title">Setup & Config</div>
+  <div class="page-sub">One-time setup. Takes ~10 minutes. Do this before sharing the link with your team.</div>
+  <div class="setup-step">
+    <div class="step-num">Step 1 — Create a Firebase project</div>
+    <div class="step-body">
+      Go to <strong>console.firebase.google.com</strong> → "Add project" → name it <code>autogp-blr</code> → disable Google Analytics (not needed) → Create project.<br>
+      In the left sidebar: <strong>Build → Realtime Database</strong> → "Create database" → choose a region near India (e.g. <code>asia-southeast1</code>) → start in <strong>test mode</strong> (you can lock it down later).
+    </div>
+  </div>
+  <div class="setup-step">
+    <div class="step-num">Step 2 — Get your Firebase config</div>
+    <div class="step-body">
+      In Firebase console → Project settings (gear icon top-left) → "Your apps" → click <strong>&lt;/&gt; Web</strong> → register app as <code>autogp</code> → copy the <code>firebaseConfig</code> object shown.<br>
+      You need these fields: <code>apiKey</code>, <code>authDomain</code>, <code>databaseURL</code>, <code>projectId</code>
+    </div>
+  </div>
+  <div class="setup-step">
+    <div class="step-num">Step 3 — Paste your config below</div>
+    <div class="step-body">
+      Paste each value. These are saved in your browser only — you'll need to re-enter on each device (or hardcode them in the file if you trust who has it).
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
+        <div><div style="font-size:11px;color:var(--dim);margin-bottom:4px">apiKey</div><input type="text" id="cfg-apiKey" placeholder="AIzaSy…"></div>
+        <div><div style="font-size:11px;color:var(--dim);margin-bottom:4px">authDomain</div><input type="text" id="cfg-authDomain" placeholder="autogp-blr.firebaseapp.com"></div>
+        <div><div style="font-size:11px;color:var(--dim);margin-bottom:4px">databaseURL</div><input type="text" id="cfg-databaseURL" placeholder="https://autogp-blr-default-rtdb…"></div>
+        <div><div style="font-size:11px;color:var(--dim);margin-bottom:4px">projectId</div><input type="text" id="cfg-projectId" placeholder="autogp-blr"></div>
+      </div>
+      <div style="margin-top:10px"><button class="btn btn-y" onclick="saveConfig()">Save & Connect</button></div>
+    </div>
+  </div>
+  <div class="setup-step">
+    <div class="step-num">Step 4 — Host on GitHub Pages</div>
+    <div class="step-body">
+      1. Create a new GitHub repo (github.com → New → name it <code>autogp-ops</code>, set to <strong>Public</strong>)<br>
+      2. Upload this HTML file to the repo (drag and drop on the repo page, commit)<br>
+      3. Go to repo <strong>Settings → Pages</strong> → Source: <strong>Deploy from branch</strong> → branch: <code>main</code>, folder: <code>/(root)</code> → Save<br>
+      4. Your team URL will be: <code>https://[your-github-username].github.io/autogp-ops/autogp_command_center.html</code><br>
+      5. Share that URL. Each team member opens it, goes to <strong>Setup / Config</strong>, pastes the same Firebase config. Done — all edits sync in real time.
+    </div>
+  </div>
+  <div class="setup-step">
+    <div class="step-num">Step 5 — Anthropic API key (for Idea Lab)</div>
+    <div class="step-body">
+      The Idea Lab calls the Claude API. Get a key from <strong>console.anthropic.com</strong> (free tier available).<br>
+      <strong>Important:</strong> In a production app you'd proxy this. For a private team tool it's acceptable to store client-side — just don't post the file publicly on GitHub with the key hardcoded. Enter it below; it saves to your browser only.
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <input type="text" id="cfg-anthropic" placeholder="sk-ant-…" style="flex:1">
+        <button class="btn btn-y" onclick="saveAnthropicKey()">Save Key</button>
+      </div>
+    </div>
+  </div>
+  <div id="setup-status" style="margin-top:12px;font-size:13px;color:var(--dim)"></div>
+</div>
+
+</div><!-- /main -->
+</div><!-- /layout -->
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+// ─── REEL DATA ───────────────────────────────────────────────────────────────
+const REELS_DEFAULT = [
+  {num:"01",title:"The Leak",phase:"intrigue",family:"F1 – The Leak",job:"Intrigue ignition",source:"HAVE: hero 5-auto signal launch",tag:"ST/ED",vo:'Engine audio only. Text: "ಇದು race ಅಲ್ಲ. ಇದು Bangalore."',len:"9–12s",status:"ready",script:`BEAT SHEET (9–12s)\n\n0.0–1.5s COLD OPEN — 5 autos at red signal, tight low angle on front wheels. Engine revs building. No music, no title.\n\n1.5–5s LAUNCH — Signal flips green. All 5 autos launch simultaneously. Shoot at 60fps, slow to 80% in edit. Camera stays low, autos race toward lens then peel left.\n\n5–8s SUSTAIN — Handheld follow shot, slightly shaky (found-footage feel). Quick cuts between 2–3 angles. Engine audio peaks.\n\n8–10s TEXT REVEAL — Hard cut to near-black. White text:\n"ಇದು race ಅಲ್ಲ."\n"ಇದು Bangalore."\n\n10–12s HOLD + CUT — Text holds 1.5s. Hard cut to black.\n\nSHOT LIST\n• Low angle static — autos at signal (gimbal on ground)\n• Chase angle — follow from behind at launch\n• Counter angle — autos racing toward camera\n• Alt angle — side profile during run\n\nAUDIO: Harvested engine revs. No music. Cut to silence before text reveal.\n\nEDIT NOTES (DaVinci Resolve 21)\n• Desaturate 15% + grain overlay for found-footage feel\n• Speed ramp at launch point\n• Text: white, centered, Kannada font min 48pt\n• No warm color grade — keep cold and raw`},
+  {num:"02",title:"Second Angle",phase:"intrigue",family:"F1 – The Leak",job:"Deepen mystery",source:"HAVE: alt angles + racing shot #2",tag:"ST/ED",vo:'Engine only. Text: "It happened again."',len:"8–10s",status:"ready",script:`BEAT SHEET (8–10s)\n\n0.0–1.5s Different angle from Reel 01 — overhead, side-profile, or close-up on driver face at launch.\n\n1.5–6s Racing sequence. Use racing shot #2 from hero footage. Cut rhythm slightly faster than Reel 01.\n\n6–8s Text reveal: "It happened again." — same font, same cold treatment.\n\n8–10s Hold + cut to black.\n\nKEY NOTE: This reel implies a pattern. Don't confirm location in captions or replies during INTRIGUE phase — let comment section location-guess.\n\nEDIT NOTES: Slightly different color treatment from Reel 01 — same raw feel, different angle so viewers know it's not a repost.`},
+  {num:"03",title:"The Track Is Already Here",phase:"intrigue",family:"F2 – Traffic GP (one-off)",job:"Thesis statement",source:"READY",tag:"ST",vo:"As built",len:"As built",status:"ready",script:`STATUS: READY — already edited.\n\nCONCEPT: Fast-cut Bangalore auto traffic treated as motorsport skill. Multiple autos, F1 HUD overlays (speed, gap, gear), red-signal-as-starting-grid payoff shot.\n\nPOSTING NOTE: Posts Day 3. Thesis lands while mystery from Reels 01+02 is hot. Connects the "leaked footage" to a bigger idea without yet revealing the brand.`},
+  {num:"04",title:"Lights Out",phase:"intrigue",family:"F6 – Pit Lane (one-off)",job:"F1-fan hook",source:"READY",tag:"GS",vo:"As built",len:"23s",status:"ready",script:`STATUS: READY — already edited.\n\nCONCEPT: F1 start-light sequence built in DaVinci Resolve 21 Fusion page. 23s. Pulls F1/motorsport fans into the account on Day 4 (Friday — weekend scroll window).\n\nPOSTING NOTE: Add trending F1-adjacent in-app audio at upload. Caption: "ಯಾವ team?" (Which team?) to generate F1 fan comments.`},
+  {num:"05",title:"Overtake of the Day",phase:"claim",family:"F2 – Traffic GP",job:"Format debut",source:"SHOOT: Session A — overtake clips",tag:"ST",vo:"F1 HUD + caption punchline",len:"8–12s",status:"todo",script:`SESSION: A (Street Batch 1, Fri Jun 19)\n\nSHOT LIST\n• Tight side angle: auto overtaking another in traffic\n• POV: from overtaking auto toward the one being passed\n• Reaction angle: look on overtaken driver's face (if cooperative)\n• Wide: the full move in context of traffic\n\nBEAT SHEET (8–12s)\n0–1.5s Mid-overtake cold open — no context, pure action\n1.5–8s Full overtake sequence, HUD overlay in CapCut: SPEED | GEAR | GAP TIMER\n8–10s Freeze + caption punchline (e.g. "GAP: 0.0m")\n10–12s Loop point\n\nHUD: Add in CapCut after DaVinci color pass. Gap timer counts down to 0.0m at the overtake moment.\n\nAUDIO: Trending in-app audio at upload. Keep engine sound in export underneath.`},
+  {num:"06",title:"Night Run",phase:"claim",family:"F1 – The Leak",job:"Sustain mystery",source:"HAVE: night atmos; top-up in Session C",tag:"ST",vo:'Engine + text: "They practice at night."',len:"8–10s",status:"todo",script:`SESSION: C (Street Batch 2 / night, Tue Jun 23) — top-up only, most footage already harvested\n\nEXISTING ASSETS\n• Headlight beam trails\n• Glowing meter close-up\n• Tail-light streaks (motion blur in edit)\n• Signal reflections on auto body\n\nBEAT SHEET (8–10s)\n0–1.5s Cold open — single headlight beam approaching camera\n1.5–6s Night atmosphere montage. Fairlight audio: idle engine + distant horns\n6–8s Text reveal: "They practice at night."\n8–10s Cut to black.\n\nEDIT: This is a vibes reel. 3–4 shots max. Grain and desaturation heavy. The meter glow is the hero shot.`},
+  {num:"07",title:"Gap Analysis",phase:"claim",family:"F2 – Traffic GP",job:"Skill reframe",source:"SHOOT: Session A — gap-threading clips",tag:"ST",vo:'HUD: "GAP: 0.4m"',len:"7–10s",status:"todo",script:`SESSION: A (Street Batch 1, Fri Jun 19)\n\nSHOT LIST\n• Side angle: auto threading gap between two vehicles\n• Head-on: gap coming at camera, auto squeezes through\n• Driver close-up: eyes + hands, calm during threading\n• Overhead-ish: shows gap width\n\nBEAT SHEET (7–10s)\n0–1.5s Freeze frame of gap before threading. HUD: "GAP: 0.4m"\n1.5–6s Threading sequence in slight slow-mo (60fps → 50% speed)\n6–8s Auto clear, HUD updates: "GAP: CLEARED"\n8–10s Caption punchline, loop point\n\nKEY INSIGHT: The HUD makes mundane driving look like technical precision. This is the "drivers are athletes" priming reel before the manifesto.`},
+  {num:"08",title:"ನಮ್ಮ ರೇಸ್ — The Claim",phase:"claim",family:"F4 – The Manifesto",job:"Brand claims the leak",source:"HAVE atmos; record VO in Session E",tag:"ED",vo:"Kannada VO + English subtitles",len:"~15s",status:"todo",script:`SESSION: E (VO + audio, Fri Jun 26) — record VO only, footage already in hand\n\nSCRIPT (Kannada VO)\n"Bengaluru roads na race track maadakke yaaru helpitu?\nNamma auto drivers na athletes maadakke yaaru helpitu?\nIdu GP alla — idu Bengaluru.\nNamma race. Namma track. Namma drivers.\nBengaluru Auto GP."\n\nENGLISH SUBTITLES\n"Who said Bangalore roads can't be a race track?\nWho said our auto drivers can't be athletes?\nThis isn't just a GP — this is Bangalore.\nOur race. Our track. Our drivers."\n\nBEAT SHEET (~15s)\n0–1.5s Hard VO line over black — first line in, no visual yet\n1.5–10s VO continues over atmosphere montage\n10–13s Text punch: "Bengaluru Auto GP" — first time brand name appears on screen\n13–15s Logo hold or clean end card\n\nPOSTING NOTE: Pin a mission comment immediately. This is the brand's first official reveal post.`},
+  {num:"09",title:"Driver Files 01",phase:"recruit",family:"F3 – Driver Files",job:"Humanize, recruit",source:"HAVE interview-1 audio; shoot portrait in Session B",tag:"ST",vo:"Interview line + stat card",len:"12–15s",status:"todo",script:`SESSION: B (Driver Day, Sat Jun 20)\n\nSHOT LIST (per driver, ~20 min each)\n• Slow-mo portrait: driver in/around their auto, natural light\n• Close-up: hands on wheel\n• Walking shot: driver approaching camera, confident\n• Stat card still: driver looking at camera, clean background\n• Action: driver at signal, launch moment\n\nBEAT SHEET (12–15s)\n0–1.5s F1-style intro card: "DRIVER FILES // #001" — white on black\n1.5–4s Slow-mo portrait, name as lower-third\n4–9s Interview audio clip plays over b-roll (1 line, already harvested)\n9–12s Stat card reveals: YEARS DRIVING / HOME JUNCTION / SIGNATURE MOVE / CLASS\n12–15s Final shot — driver in auto looking at camera. CTA: "ಬರ್ತೀರಾ?"\n\nSTAT CARD: Build template in DaVinci Fusion. Reusable for all Driver Files.\n\nINTERVIEW TIP: One-line plant — "Neevu race maadtira?" — capture the natural reaction.`},
+  {num:"10",title:"Qualifying Results",phase:"recruit",family:"F6 – Pit Lane",job:"F1 cred + driver status",source:"GREEN SCREEN: leaderboard with real driver names",tag:"GS",vo:"Graphic VO sting",len:"10–12s",status:"todo",script:`SESSION: D (Green Screen Day, Thu Jun 25)\n\nCONTENT: F1-style qualifying leaderboard with real names of recruited drivers. They'll share it — maximum recruitment ROI.\n\nLEADERBOARD DESIGN (DaVinci Fusion)\n• Dark bg, F1-style layout\n• Columns: POS / DRIVER NAME / CLASS / TIME\n• Times: plausible (e.g. 1:23.4)\n• Animate: results reveal one by one, fastest last\n• "QUALIFYING — BENGALURU AUTO GP" header\n\nBEAT SHEET (10–12s)\n0–1.5s "QUALIFYING RESULTS" title card with timing-board aesthetic\n1.5–8s Leaderboard animates in: P3 → P2 → P1\n8–10s P1 driver name HOLDS, subtle accent\n10–12s End card: "ROUND 1 — BENGALURU AUTO GP · 2026"\n\nVO STING: "And the fastest auto in Bangalore is…" (2s)\n\nKEY INSIGHT: Putting real driver names on an F1 card is the single highest-ROI status move for recruitment.`},
+  {num:"11",title:"Fastest in Indiranagar?",phase:"recruit",family:"F5 – Grid Challenge",job:"Open recruitment",source:"HOST LINE shoot + HAVE racing clip",tag:"ST",vo:"EN/Kannada hook. CTA: comment ಯಾರು?",len:"8–10s",status:"todo",script:`SESSION: B (Driver Day, Sat Jun 20) — host piece\n\nHOST LINE (on camera, 5–7 seconds)\n"Indiranagar, Koramangala, Jayanagar — who is the fastest auto driver in your area? Drop the name below."\n\nBEAT SHEET (8–10s)\n0–1.5s Host hook straight to camera, no intro\n1.5–5s Racing clip (from hero footage or Session A) — fastest sequence\n5–8s Back to host or text: "Comment: ಯಾರು?"\n8–10s CTA holds. End.\n\nCOMMENT LOOP: Reel's job is to generate a thread where people tag local drivers. Reply to every tag within 2h with "Tell them to DM GRID 👇"\n\nHASHTAG SET: #Indiranagar #BangaloreAutoDriver #AutoGP #ಬೆಂಗಳೂರು`},
+  {num:"12",title:"Pit Stop",phase:"recruit",family:"F2 – Traffic GP",job:"Weekend share",source:"SHOOT: Session C — staged chai/puncture stop",tag:"ST",vo:"Pit timer HUD overlay",len:"10–12s",status:"todo",script:`SESSION: C (Street Batch 2, Tue Jun 23)\n\nCONCEPT: Stage a "pit stop" — driver pulls over, team member "changes a tyre", driver gets chai. F1 pit-stop timer HUD overlaid.\n\nSHOT LIST\n• Wide: auto pulls in rapidly\n• Close-up: "mechanic" at wheel with spanner\n• Timer close-up: HUD counting up\n• Driver sips chai\n• Wide: auto pulls out\n\nBEAT SHEET (10–12s)\n0–1.5s Mid-pit-stop cold open. Timer already running: 00:04.2\n1.5–8s Pit stop action, timer visible throughout\n8–10s Driver pulls away. Timer freezes: "STOP: 00:08.7"\n10–12s Caption: "New lap record?" Loop.\n\nHUD NOTE: Build in CapCut. Red background, white numbers. Driver sipping chai while timer runs is the punchline.`},
+  {num:"13",title:"Driver Files 02",phase:"recruit",family:"F3 – Driver Files",job:"Steady recruitment",source:"HAVE interview-2 audio; shoot portrait in Session B",tag:"ST",vo:"Interview + stat card",len:"12–15s",status:"todo",script:`SESSION: B (Driver Day, Sat Jun 20) — same session as Driver Files 01, different driver\n\nSame structure as Driver Files 01. Use the second pre-existing driver interview audio.\n\nDIFFERENTIATION\n• Lead with a different interview line — if 01 was about skill, 02 should be about the city\n• Different visual treatment — if 01 was daytime, try golden hour for 02\n• Different stat emphasis — showcase a different "signature move"\n\nSee Reel 09 for full shot list and beat sheet.`},
+  {num:"14",title:"Team Radio",phase:"recruit",family:"F6 – Pit Lane",job:"Humor / share spike",source:"GREEN SCREEN: Kannada radio comps + HAVE clips",tag:"GS",vo:"Kannada team radio + English subs",len:"8–12s",status:"todo",script:`SESSION: D (Green Screen) + E (VO session for radio lines)\n\nCONCEPT: Spoof F1 team radio with Kannada. Driver + "race engineer" with headsets.\n\nRADIO SCRIPT OPTIONS (pick 2–3)\n• Engineer: "Maavu maadevre pace improve madsi" → Driver: "Yaenu improvements? Traffic aa same aagide!"\n• Engineer: "Box box box" → Driver: "Chai break na?"\n• Engineer: "Push push push" → Driver: "Anna, signal red aagide"\n\nBEAT SHEET (8–12s)\n0–1.5s F1 radio static + "BENGALURU AUTO GP // TEAM RADIO" card\n1.5–8s 2–3 radio exchanges, comedic cuts between driver and engineer\n8–10s Final punchline\n10–12s Account tag end card\n\nGREEN SCREEN: Composite F1 garage/pit wall behind the radio graphic. Keep aesthetic consistent with Reel 10.`},
+  {num:"15",title:"Bring Your Auto",phase:"recruit",family:"F5 – Grid Challenge",job:"Hard CTA / DM funnel",source:"SHOOT: Session B — host piece + B-roll",tag:"ST",vo:'"DM ಮಾಡಿ" CTA, keyword "GRID"',len:"~10s",status:"todo",script:`SESSION: B (Driver Day, Sat Jun 20)\n\nHOST LINE (direct to camera, confident, not salesy)\n"Neevu auto driver-a? Race maadakke ready-a? DM maadi — one word: GRID."\n\nBEAT SHEET (~10s)\n0–1.5s Host line cold open\n1.5–6s Quick B-roll: autos at signal, driver hands, engine close-up\n6–8s Text overlay: "DM 'GRID'" — large, centered, yellow on black\n8–10s Hold + account tag\n\nBIO UPDATE: On posting day, update bio to: "DM 'GRID' to race 🏁"\n\nDM RESPONSE TEMPLATE\n"ನಮಸ್ಕಾರ [name]! Bengaluru Auto GP ge swagata. Auto type? (CNG/LPG/2-stroke?) Area? We'll be in touch."`},
+  {num:"16",title:"Driver Files 03",phase:"recruit",family:"F3 – Driver Files",job:"Momentum proof",source:"SHOOT: Session B — NEW driver portrait + 1-line interview",tag:"ST",vo:"Interview + stat card",len:"12–15s",status:"todo",script:`SESSION: B (Driver Day, Sat Jun 20) — third driver (new, no pre-existing interview audio)\n\nKEY DIFFERENCE: Ideally from a different neighborhood or different auto class (if 01+02 were CNG, find a 2-stroke driver for 03).\n\nINTERVIEW APPROACH (new driver — no pre-existing audio)\nAsk ONE question casually, not as an interview: "Race maadtira Bengaluru roads mele?"\nCapture the reaction. That's the clip.\n\nSee Reel 09 for full shot list and beat sheet.`},
+  {num:"17",title:"They Said It's Just Traffic",phase:"escalate",family:"F4 – The Manifesto",job:"Defiance → sets the reveal",source:"HAVE footage; record EN VO in Session E",tag:"ED",vo:"English VO, Kannada punch line",len:"12–15s",status:"todo",script:`SESSION: E (VO + audio, Fri Jun 26)\n\nSCRIPT (English VO, ~50 words)\n"They said it's just traffic.\nThey said it's just an auto.\nThey said there's no room for a race in Bangalore.\nThey were wrong.\nBengaluru Auto GP."\n\nFINAL LINE (Kannada on screen): "ಇದು ಪ್ರಾರಂಭ." (This is the beginning.)\n\nBEAT SHEET (12–15s)\n0–1.5s "They said it's just traffic." — VO in, black screen or single static shot\n1.5–10s VO continues over escalating footage montage — all existing footage\n10–12s Footage builds to peak energy\n12–14s CUT TO BLACK. Kannada text appears.\n14–15s Hard cut.\n\nNOTE: This reel sets up the track reveal. Reels 18–20 are the payoff.`},
+  {num:"18",title:"First Contact",phase:"tease",family:"TRACK",job:"Payoff begins",source:"SHOOT: Session G — Aruani Grid, Jul 11",tag:"TR",vo:'Engine + text: "We got a track."',len:"10–12s",status:"todo",script:`SESSION: G (Track Day, Sat Jul 11 — 40-min slot at Aruani Grid)\n\nSHOT SETUP 1 of 3 (~12 min)\nGrid start — multi-cam. 3 iPhones:\n• Low front angle (ground level) looking up the grid\n• Side angle parallel to start line\n• Chase angle behind the pack at launch\n\nBEAT SHEET (10–12s)\n0–1.5s Cold open — single auto on actual track. Engine idle.\n1.5–7s Launch sequence. All angles cut together. This is the payoff of 17 days.\n7–9s Text reveal: "We got a track."\n9–11s Wide shot of the track — show the space\n11–12s Cut to black.\n\nCREATIVE NOTE: Restraint is key. Don't over-explain. The track speaks for itself.\n\nPOSTING: Friday Jul 24 — maximum share window for the weekend.`},
+  {num:"19",title:"This Is Real",phase:"tease",family:"TRACK",job:"Escalate",source:"SHOOT: Session G — grid walk + start moment",tag:"TR",vo:"Short VO",len:"10–15s",status:"todo",script:`SESSION: G (Track Day, Sat Jul 11)\n\nSHOT SETUP 2+3 of 3\n• Flying laps: gimbal tracking auto through corners\n• Grid walk: slow walk down the grid line, autos on either side\n• Start-light moment IRL (if physical lights available, or flagged start)\n\nBEAT SHEET (10–15s)\n0–1.5s Grid walk shot — feet on track surface, autos visible\n1.5–8s Flying laps — best corner angles, panning shots\n8–11s Start-light moment or flag drop\n11–13s VO: "This is real."\n13–15s Auto crossing finish. Cut.\n\nNOTE: Emotional proof reel. Reel 18 showed the track; this shows it working.`},
+  {num:"20",title:"The Date",phase:"tease",family:"TRACK",job:"Event tease finale",source:"SHOOT: Session G + pre-built GS title card from Session D",tag:"TR",vo:"Soft-launch tease. CTA: ಬರ್ತೀರಾ?",len:"12–15s",status:"todo",script:`SESSION: G (track footage) + D (pre-built title card)\n\nPRE-BUILD IN SESSION D\nTitle card in DaVinci Fusion:\n"BENGALURU AUTO GP\nSOFT LAUNCH\nCOMING SOON"\n(Don't commit to a specific date in the reel yet)\n\nBEAT SHEET (12–15s)\n0–1.5s Best track hero shot from Session G\n1.5–8s Montage: all three classes, start line, crowd if any\n8–11s Title card: "BENGALURU AUTO GP // SEASON 01"\n11–13s CTA text: "ಬರ್ತೀರಾ?" (Are you coming?)\n13–15s Account tag. DM 'GRID' reminder.\n\nSTORY CTA: On posting day, run a Story poll: "ಬರ್ತೀರಾ? YES / YES, obviously" — no "no" option.\n\nNOTE: Comment thread becomes the RSVP list.`},
+];
+
+// ─── FIREBASE ────────────────────────────────────────────────────────────────
+let db = null;
+let firebaseReady = false;
+
+function setSyncStatus(state, msg) {
+  const dot = document.getElementById('sdot');
+  const txt = document.getElementById('stext');
+  dot.className = 'sync-dot ' + state;
+  txt.textContent = msg;
+}
+
+function initFirebase() {
+  const cfg = {
+    apiKey: localStorage.getItem('fb_apiKey'),
+    authDomain: localStorage.getItem('fb_authDomain'),
+    databaseURL: localStorage.getItem('fb_databaseURL'),
+    projectId: localStorage.getItem('fb_projectId'),
+  };
+  if (!cfg.apiKey || !cfg.databaseURL) {
+    setSyncStatus('err', 'Not configured — see Setup');
+    return;
+  }
+  try {
+    if (firebase.apps.length) firebase.app();
+    else firebase.initializeApp(cfg);
+    db = firebase.database();
+    firebaseReady = true;
+    setSyncStatus('loading', 'Connecting…');
+    db.ref('.info/connected').on('value', snap => {
+      if (snap.val()) setSyncStatus('ok', 'Synced');
+      else setSyncStatus('loading', 'Reconnecting…');
+    });
+    loadAllFromFirebase();
+  } catch(e) {
+    setSyncStatus('err', 'Firebase error — check config');
+    console.error(e);
+  }
+}
+
+function fbSet(path, val) {
+  if (!db) return;
+  db.ref(path).set(val);
+}
+
+function fbOn(path, cb) {
+  if (!db) return;
+  db.ref(path).on('value', snap => cb(snap.val()));
+}
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let reels = JSON.parse(JSON.stringify(REELS_DEFAULT));
+let textBlocks = {};
+let sponsors = [];
+let savedPlans = [];
+let tracker = {followers:'',shares:'',drivers:''};
+
+function loadAllFromFirebase() {
+  fbOn('reels', val => { if (val) { reels = val; buildReelTable(); } });
+  fbOn('textBlocks', val => { if (val) { textBlocks = val; applyTextBlocks(); } });
+  fbOn('sponsors', val => { sponsors = val || []; renderSponsorTracker(); });
+  fbOn('savedPlans', val => { savedPlans = val || []; renderSavedPlans(); });
+  fbOn('tracker', val => {
+    if (val) {
+      tracker = val;
+      if (document.getElementById('t-followers')) document.getElementById('t-followers').value = val.followers || '';
+      if (document.getElementById('t-shares')) document.getElementById('t-shares').value = val.shares || '';
+      if (document.getElementById('t-drivers')) {
+        document.getElementById('t-drivers').value = val.drivers || '';
+        document.getElementById('m-drivers').textContent = val.drivers || '0';
+      }
+    }
+  });
+  fbOn('savedPlans', val => {
+    savedPlans = val || [];
+    renderSavedPlans();
+    document.getElementById('m-plans').textContent = savedPlans.length;
+  });
+}
+
+// ─── NAV ─────────────────────────────────────────────────────────────────────
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    item.classList.add('active');
+    document.getElementById('page-' + item.dataset.page).classList.add('active');
+  });
+});
+
+// ─── MODAL ───────────────────────────────────────────────────────────────────
+function openModal(html) {
+  document.getElementById('modal-body').innerHTML = html;
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+document.getElementById('modal-x').addEventListener('click', closeModal);
+document.getElementById('modal').addEventListener('click', e => { if (e.target === document.getElementById('modal')) closeModal(); });
+
+// ─── TOAST ───────────────────────────────────────────────────────────────────
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ─── REEL TABLE ──────────────────────────────────────────────────────────────
+function phaseHTML(p) {
+  const map = {intrigue:'pIntrigue',claim:'pClaim',recruit:'pRecruit',escalate:'pEscalate',tease:'pTease',track:'pTrack'};
+  const labels = {intrigue:'Intrigue',claim:'Claim',recruit:'Recruit',escalate:'Escalate',tease:'Tease',track:'Track'};
+  return `<span class="pBadge ${map[p]||'pTease'}">${labels[p]||p}</span>`;
+}
+function tagHTML(t) {
+  const map = {'ST':'tST','ST/ED':'tST','GS':'tGS','TR':'tTR','ED':'tED'};
+  return `<span class="tag ${map[t]||'tED'}">${t}</span>`;
+}
+function statusHTML(s) {
+  return `<span class="tag ${s==='ready'?'tReady':'tTodo'}" style="cursor:pointer">${s==='ready'?'Ready':'To shoot'}</span>`;
+}
+
+function buildReelTable() {
+  const tbody = document.getElementById('reel-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = reels.map((r,i) => `<tr>
+    <td style="color:var(--dim);font-weight:600">${r.num}</td>
+    <td><span class="reel-link" data-i="${i}">${r.title}</span></td>
+    <td>${phaseHTML(r.phase)}</td>
+    <td>${tagHTML(r.tag)}</td>
+    <td style="color:var(--dim)">${r.len}</td>
+    <td class="status-cell" data-i="${i}">${statusHTML(r.status)}</td>
+    <td><button class="btn btn-sm" data-edit="${i}">Edit</button></td>
+  </tr>`).join('');
+  tbody.querySelectorAll('.reel-link').forEach(el => {
+    el.addEventListener('click', () => showReelModal(reels[+el.dataset.i], +el.dataset.i));
+  });
+  tbody.querySelectorAll('.status-cell').forEach(el => {
+    el.addEventListener('click', () => toggleStatus(+el.dataset.i));
+  });
+  tbody.querySelectorAll('[data-edit]').forEach(el => {
+    el.addEventListener('click', () => editReelModal(+el.dataset.edit));
+  });
+  document.getElementById('m-banked').textContent = reels.filter(r => r.status === 'ready').length;
+}
+
+function toggleStatus(i) {
+  reels[i].status = reels[i].status === 'ready' ? 'todo' : 'ready';
+  fbSet('reels', reels);
+  buildReelTable();
+  toast('Status updated');
+}
+
+function showReelModal(r, i) {
+  openModal(`
+    <div class="m-title">${r.num} — ${r.title}</div>
+    <div class="m-meta">${phaseHTML(r.phase)} &nbsp;${tagHTML(r.tag)} &nbsp;${r.len} &nbsp;<span class="tag ${r.status==='ready'?'tReady':'tTodo'}">${r.status==='ready'?'Ready':'To shoot'}</span></div>
+    <div class="m-section"><div class="m-label">Format Family</div><div class="m-content">${r.family}</div></div>
+    <div class="m-section"><div class="m-label">Funnel Job</div><div class="m-content">${r.job}</div></div>
+    <div class="m-section"><div class="m-label">Source / Shoot</div><div class="m-content">${r.source}</div></div>
+    <div class="m-section"><div class="m-label">VO / Text</div><div class="m-content hl">${r.vo}</div></div>
+    <div class="m-section"><div class="m-label">Beat Sheet + Shot List</div><div class="m-content script">${r.script}</div></div>
+    <div style="margin-top:14px"><button class="btn" onclick="editReelModal(${i});closeModal()">Edit this reel</button></div>
+  `);
+}
+
+function editReelModal(i) {
+  const r = reels[i];
+  openModal(`
+    <div class="m-title">Edit — ${r.num} ${r.title}</div>
+    <div style="margin-bottom:10px">
+      <div class="m-label" style="margin-bottom:4px">Title</div>
+      <input type="text" id="er-title" value="${r.title}" style="width:100%;margin-bottom:8px">
+      <div class="m-label" style="margin-bottom:4px">Length</div>
+      <input type="text" id="er-len" value="${r.len}" style="width:100%;margin-bottom:8px">
+      <div class="m-label" style="margin-bottom:4px">Source / Shoot</div>
+      <input type="text" id="er-source" value="${r.source}" style="width:100%;margin-bottom:8px">
+      <div class="m-label" style="margin-bottom:4px">VO / Text</div>
+      <textarea id="er-vo" rows="2" style="width:100%;margin-bottom:8px">${r.vo}</textarea>
+      <div class="m-label" style="margin-bottom:4px">Beat Sheet + Shot List</div>
+      <textarea id="er-script" rows="12" style="width:100%;font-family:monospace;font-size:12px">${r.script}</textarea>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-y" onclick="saveReelEdit(${i})">Save Changes</button>
+      <button class="btn" onclick="closeModal()">Cancel</button>
+    </div>
+  `);
+}
+
+function saveReelEdit(i) {
+  reels[i].title = document.getElementById('er-title').value;
+  reels[i].len = document.getElementById('er-len').value;
+  reels[i].source = document.getElementById('er-source').value;
+  reels[i].vo = document.getElementById('er-vo').value;
+  reels[i].script = document.getElementById('er-script').value;
+  fbSet('reels', reels);
+  buildReelTable();
+  closeModal();
+  toast('Reel saved');
+}
+
+// ─── EDITABLE TEXT BLOCKS ────────────────────────────────────────────────────
+function applyTextBlocks() {
+  for (const [key, val] of Object.entries(textBlocks)) {
+    const el = document.querySelector(`[data-block="${key}"]`) || document.getElementById(key + '-text') || null;
+    // match by fbkey → element id pattern: key = 'critPath' → id = 'crit-path-text' handled by editBlock
+  }
+}
+
+window.editBlock = function(elId, fbKey) {
+  const el = document.getElementById(elId);
+  const current = el.innerText;
+  openModal(`
+    <div class="m-title" style="margin-bottom:12px">Edit block</div>
+    <textarea id="block-ta" rows="10" style="width:100%;font-size:13px;line-height:1.7">${current}</textarea>
+    <div style="margin-top:10px;display:flex;gap:8px">
+      <button class="btn btn-y" onclick="saveBlock('${elId}','${fbKey}')">Save</button>
+      <button class="btn" onclick="closeModal()">Cancel</button>
+    </div>
+  `);
+};
+
+window.saveBlock = function(elId, fbKey) {
+  const val = document.getElementById('block-ta').value;
+  document.getElementById(elId).innerText = val;
+  textBlocks[fbKey] = val;
+  fbSet('textBlocks', textBlocks);
+  closeModal();
+  toast('Saved');
+};
+
+// ─── TRACKER ─────────────────────────────────────────────────────────────────
+window.saveTracker = function() {
+  tracker.followers = document.getElementById('t-followers').value;
+  tracker.shares = document.getElementById('t-shares').value;
+  tracker.drivers = document.getElementById('t-drivers').value;
+  document.getElementById('m-drivers').textContent = tracker.drivers || '0';
+  fbSet('tracker', tracker);
+};
+
+// ─── DAYS TO LAUNCH ──────────────────────────────────────────────────────────
+function daysToLaunch() {
+  const diff = Math.ceil((new Date('2026-07-07') - new Date()) / 86400000);
+  document.getElementById('m-days').textContent = diff > 0 ? diff : 'LIVE';
+}
+
+// ─── SPONSOR TRACKER ─────────────────────────────────────────────────────────
+window.addSponsor = function() {
+  const name = document.getElementById('spon-add-name').value.trim();
+  const tier = document.getElementById('spon-add-tier').value.trim();
+  const status = document.getElementById('spon-add-status').value.trim();
+  if (!name) return;
+  sponsors.push({name, tier, status});
+  fbSet('sponsors', sponsors);
+  document.getElementById('spon-add-name').value = '';
+  document.getElementById('spon-add-tier').value = '';
+  document.getElementById('spon-add-status').value = '';
+  toast('Sponsor added');
+};
+
+function renderSponsorTracker() {
+  const el = document.getElementById('spon-tracker-list');
+  if (!el) return;
+  if (!sponsors.length) { el.innerHTML = '<div style="font-size:12px;color:var(--dim)">No sponsors tracked yet.</div>'; return; }
+  el.innerHTML = `<table><thead><tr><th>Brand</th><th>Tier</th><th>Status</th><th></th></tr></thead><tbody>` +
+    sponsors.map((s,i) => `<tr><td>${s.name}</td><td>${s.tier}</td><td>${s.status}</td><td><button class="btn btn-sm btn-r" onclick="removeSponsor(${i})">Remove</button></td></tr>`).join('') +
+    `</tbody></table>`;
+}
+
+window.removeSponsor = function(i) {
+  sponsors.splice(i, 1);
+  fbSet('sponsors', sponsors);
+  toast('Removed');
+};
+
+// ─── IDEA LAB ────────────────────────────────────────────────────────────────
+const TYPE_PROMPTS = {
+  reel: `You are a content strategist for Bengaluru Auto GP (@autoGP_blr), a grassroots Instagram movement turning Bangalore auto rickshaw racing into a real Grand Prix event on a dirt/mud track. Brand sits at the intersection of Bangalore street culture and F1 sports-brand energy. Three fuel classes: CNG, LPG, 2-stroke. Output format: TITLE, BEAT SHEET (timestamps), SHOT LIST, VO/TEXT, AUDIO NOTES, VIRAL MECHANIC. Be specific and on-set usable. Concise.`,
+  logistics: `You are production coordinator for Bengaluru Auto GP. The main event is on a rented 8-acre dirt/mud track near Bangalore (3-day land use: 2 days setup, 1 day race). Three classes: CNG, LPG, 2-stroke auto rickshaws. Give practical, specific logistics plans with timelines, resource lists, and failure mitigations. Concise.`,
+  race: `You are designing race systems for Bengaluru Auto GP. Dirt circuit, 3 classes (CNG, LPG, 2-stroke auto rickshaws). Format must be safe-first, photographable, scalable from 6 to 30+ drivers. Output: FORMAT NAME, STRUCTURE, RULES, TIMING METHOD, SAFETY REQUIREMENTS. Concise.`,
+  sponsor: `You are building sponsorship materials for Bengaluru Auto GP. Sponsors are approached post soft-launch with Instagram metrics + event footage as proof. Targets: Bangalore local businesses, auto/mobility brands (Bajaj, TVS, oil, parts), youth lifestyle brands, media/influencer partners, local Bangalore influencers 10k–200k. Output: PITCH ANGLE, EMAIL DRAFT, KEY METRICS, OBJECTION RESPONSES. Concise.`,
+  general: `You are a strategist for Bengaluru Auto GP, a grassroots Instagram-first auto rickshaw racing movement in Bangalore. Main event on an 8-acre dirt/mud track, 3 fuel classes (CNG, LPG, 2-stroke). Help think through ideas practically with actionable plans. Concise.`
+};
+
+let lastPlan = null;
+
+window.generateIdea = async function() {
+  const input = document.getElementById('idea-input').value.trim();
+  if (!input) return;
+  const type = document.getElementById('idea-type').value;
+  const key = localStorage.getItem('anthropic_key');
+  if (!key) { alert('Add your Anthropic API key in Setup / Config first.'); return; }
+  const out = document.getElementById('idea-out');
+  const btn = document.getElementById('idea-btn');
+  const saveBtn = document.getElementById('idea-save-btn');
+  out.style.display = 'block';
+  out.className = 'idea-out loading';
+  out.innerHTML = '<span class="spinner"></span>Generating plan…';
+  btn.disabled = true;
+  saveBtn.style.display = 'none';
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'},
+      body: JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system:TYPE_PROMPTS[type],messages:[{role:'user',content:input}]})
+    });
+    const data = await res.json();
+    const text = data.content.map(c => c.text||'').join('\n').trim();
+    out.className = 'idea-out';
+    out.textContent = text;
+    lastPlan = {title:input.substring(0,60),type,body:text,date:new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})};
+    saveBtn.style.display = 'inline-block';
+  } catch(e) {
+    out.className = 'idea-out';
+    out.textContent = 'Error: ' + e.message;
+  }
+  btn.disabled = false;
+};
+
+window.saveIdea = function() {
+  if (!lastPlan) return;
+  savedPlans.unshift(lastPlan);
+  fbSet('savedPlans', savedPlans);
+  document.getElementById('idea-save-btn').textContent = 'Saved ✓';
+  setTimeout(() => { document.getElementById('idea-save-btn').textContent = 'Save to Team'; }, 2000);
+  toast('Plan saved to team');
+};
+
+function renderSavedPlans() {
+  const el = document.getElementById('saved-plans');
+  if (!el) return;
+  document.getElementById('plan-count').textContent = savedPlans.length + ' saved';
+  document.getElementById('m-plans').textContent = savedPlans.length;
+  if (!savedPlans.length) { el.innerHTML = '<div style="font-size:12px;color:var(--dim)">No plans saved yet.</div>'; return; }
+  el.innerHTML = savedPlans.map((p,i) => `
+    <div class="saved-plan">
+      <div class="sp-title">${p.title}</div>
+      <div class="sp-meta">${p.type} · ${p.date}</div>
+      <div class="sp-body">${p.body.substring(0,220)}…</div>
+      <div style="margin-top:8px;display:flex;gap:6px">
+        <button class="btn btn-sm" onclick="expandPlan(${i})">Expand</button>
+        <button class="btn btn-sm btn-r" onclick="deletePlan(${i})">Delete</button>
+      </div>
+    </div>`).join('');
+}
+
+window.expandPlan = function(i) {
+  const p = savedPlans[i];
+  openModal(`<div class="m-title">${p.title}</div><div class="m-meta">${p.type} · ${p.date}</div><div class="m-content script" style="margin-top:12px">${p.body}</div>`);
+};
+
+window.deletePlan = function(i) {
+  savedPlans.splice(i, 1);
+  fbSet('savedPlans', savedPlans);
+  toast('Plan deleted');
+};
+
+// ─── SETUP / CONFIG ───────────────────────────────────────────────────────────
+['apiKey','authDomain','databaseURL','projectId'].forEach(k => {
+  const el = document.getElementById('cfg-' + k);
+  if (el) el.value = localStorage.getItem('fb_' + k) || '';
+});
+const ak = document.getElementById('cfg-anthropic');
+if (ak) ak.value = localStorage.getItem('anthropic_key') || '';
+
+window.saveConfig = function() {
+  ['apiKey','authDomain','databaseURL','projectId'].forEach(k => {
+    localStorage.setItem('fb_' + k, document.getElementById('cfg-' + k).value.trim());
+  });
+  document.getElementById('setup-status').textContent = 'Config saved. Connecting to Firebase…';
+  initFirebase();
+};
+
+window.saveAnthropicKey = function() {
+  localStorage.setItem('anthropic_key', document.getElementById('cfg-anthropic').value.trim());
+  toast('API key saved');
+};
+
+// ─── LIGHTS ──────────────────────────────────────────────────────────────────
+function runLights() {
+  const ids = ['l1','l2','l3','l4','l5'];
+  ids.forEach(id => { document.getElementById(id).className = 'light'; });
+  let i = 0;
+  const on = setInterval(() => {
+    if (i < 5) { document.getElementById(ids[i]).classList.add('r'); i++; }
+    else {
+      clearInterval(on);
+      setTimeout(() => {
+        ids.forEach(id => { document.getElementById(id).className = 'light g'; });
+        setTimeout(() => ids.forEach(id => { document.getElementById(id).className = 'light'; }), 1000);
+      }, 700);
+    }
+  }, 280);
+}
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+buildReelTable();
+daysToLaunch();
+runLights();
+setInterval(runLights, 9000);
+initFirebase();
+</script>
+</body>
+</html>
